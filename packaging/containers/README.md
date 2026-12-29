@@ -11,7 +11,7 @@ From anywhere, with Podman or Docker:
 
 ```bash
 packaging/containers/build-in-container.sh alpine
-podman run --rm -it --network host t3code-alpine-musl:x86_64 node apps/server/dist/bin.mjs serve
+podman run --rm -it --network host t3code-alpine-musl:x86_64 packaging/containers/start-cli.sh serve
 ```
 
 | Target   | `TOOLCHAIN`                                 |
@@ -47,11 +47,15 @@ Vite+ and parts of the bundler have no FreeBSD binaries, so the script uses thei
 [a small stand-in](./freebsd-vite-plus.cjs) for Vite+. It builds the server, web app and desktop bundle,
 but not the marketing site and docs.
 
-On arm64, Node limits its heap to about 560 MB because FreeBSD caps the data segment at 1 GB. If the
-server runs out of memory, start it with `NODE_OPTIONS=--max-old-space-size=4096`.
-
 Searching files in a project and local speech do not work on FreeBSD, because their native libraries
 have no FreeBSD build.
+
+## Starting it
+
+```sh
+packaging/containers/start-cli.sh # the server for your browser, takes the same arguments as `t3`
+packaging/containers/start-desktop.sh
+```
 
 ## Checking a build
 
@@ -67,22 +71,19 @@ can also be started by hand, for all targets or a single one.
 
 ## Desktop app
 
-The desktop app compiles everywhere, but the Electron that npm downloads needs glibc. On other systems, use
-the one your system packages:
+[`start-desktop.sh`](./start-desktop.sh) uses the first Electron that fits your system:
 
-| System      | Package                                                                                                                      |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Alpine      | `electron` from edge/testing                                                                                                 |
-| FreeBSD     | `electron<version>`, or the `devel/electron<version>` port                                                                   |
-| musl Gentoo | `dev-util/electron` from the [PF4Public overlay](https://github.com/PF4Public/gentoo-overlay), built from source (not tried) |
+- With glibc, the one from npm.
+- On FreeBSD, the newest `electron<version>` package you installed.
+- With musl, your system's `electron` package. Without one, the script fetches Alpine's build and the
+  libraries it needs into `~/.cache/t3code-build` (about 400 MB). It installs nothing and does not need root.
+  `UPDATE=1` fetches the newest build again.
 
-```sh
-cd apps/desktop
-electron dist-electron/main.cjs # FreeBSD: electron<version>
-```
+It needs at least one font on the system, or the window shows no text.
 
-FreeBSD also needs `mount -t fdescfs fdescfs /dev/fd`, or the app cannot start its server.
+`ELECTRON=<command>` picks another one. The app is developed against the version in
+`apps/desktop/package.json`. Alpine and FreeBSD lag behind it, so expect gaps. Capturing a screen region does
+not work on musl and FreeBSD, because it uses a library with no build for them.
 
-The app is developed against the version in `apps/desktop/package.json`. It starts on Electron 43 on Alpine
-and 42 on FreeBSD, but expect gaps: capturing a screen region, for one, uses a library with no musl or
-FreeBSD build.
+[`smoke-test-desktop.sh`](./smoke-test-desktop.sh) checks that the app starts and its window shows the web app.
+It needs a display, such as Xvfb.

@@ -6,7 +6,7 @@
 # Runs on any machine with the packages installed that the Dockerfile for its distro lists, and
 # builds in this checkout. build-in-container.sh runs it in a container on a copy instead.
 # On FreeBSD, README.md lists them.
-# The desktop app compiles everywhere, but needs the Electron of your system where there is no glibc.
+# start-cli.sh and start-desktop.sh start the result.
 set -eu
 cd "$(dirname "$0")/../.."
 
@@ -179,4 +179,4 @@ for crate in $crates; do
   cargo build --locked --release --manifest-path "native/$crate/Cargo.toml"
 done
 
-step "Done. Start the server with: node apps/server/dist/bin.mjs"
+step "Done. Start it with packaging/containers/start-cli.sh or start-desktop.sh"

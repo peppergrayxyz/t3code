@@ -3,8 +3,9 @@
 ARG TOOLCHAIN=musl
 
 FROM docker.io/library/alpine:latest AS base
+# The font is for the desktop app, which shows no text without one.
 RUN apk add --no-cache \
-  cargo git icu-data-full libsecret-dev make musl-dev nodejs npm pkgconf python3
+  cargo font-dejavu git icu-data-full libsecret-dev make musl-dev nodejs npm pkgconf python3
 
 FROM base AS musl
 RUN apk add --no-cache build-base

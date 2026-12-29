@@ -12,7 +12,7 @@ T3CODE_HOME=$(mktemp -d)
 export T3CODE_HOME T3CODE_TELEMETRY_ENABLED=false
 log="$T3CODE_HOME/smoke-test.log"
 
-node apps/server/dist/bin.mjs serve --port "$port" > "$log" 2>&1 &
+packaging/containers/start-cli.sh serve --port "$port" > "$log" 2>&1 &
 server=$!
 
 cleanup() {
