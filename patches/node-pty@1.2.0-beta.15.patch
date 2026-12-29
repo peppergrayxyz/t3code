@@ -1,3 +1,17 @@
+diff --git a/binding.gyp b/binding.gyp
+--- a/binding.gyp
++++ b/binding.gyp
+@@ -1,5 +1,10 @@
+ {
+   'target_defaults': {
++    'variables': {
++      # Distro Node builds pass their own LTO flags on to addons.
++      'enable_lto': 'false',
++      'enable_thin_lto': 'false',
++    },
+     'dependencies': [
+       "<!(node -p \"require('node-addon-api').targets\"):node_addon_api_except",
+     ],
 diff --git a/lib/windowsConoutConnection.js b/lib/windowsConoutConnection.js
 --- a/lib/windowsConoutConnection.js
 +++ b/lib/windowsConoutConnection.js
@@ -103,3 +117,37 @@ diff --git a/lib/windowsPtyAgent.js b/lib/windowsPtyAgent.js
      };
      return WindowsPtyAgent;
  }());
+diff --git a/scripts/prebuild.js b/scripts/prebuild.js
+--- a/scripts/prebuild.js
++++ b/scripts/prebuild.js
+@@ -24,6 +24,15 @@
+   process.exit(1);
+ }
+ 
++// The Linux prebuilds link glibc, so musl hosts compile from source.
++if (process.platform === 'linux') {
++  process.report.excludeNetwork = true;
++  if (!process.report.getReport().header.glibcVersionRuntime) {
++    console.log('\x1b[33m> Rebuilding because the Linux prebuilds require glibc\x1b[0m');
++    process.exit(1);
++  }
++}
++
+ // Check whether the correct prebuilt files exist
+ console.log('\x1b[32m> Checking prebuilds...\x1b[0m');
+ if (!fs.existsSync(PREBUILD_DIR)) {
+diff --git a/src/unix/pty.cc b/src/unix/pty.cc
+--- a/src/unix/pty.cc
++++ b/src/unix/pty.cc
+@@ -474,7 +474,11 @@
+       }
+ 
+       // Close inherited FDs to prevent leaking pty master FDs to child
++#if defined(__FreeBSD__)
++      closefrom(3);
++#else
+       pty_close_inherited_fds();
++#endif
+ 
+       {
+         char **old = environ;
