@@ -50,12 +50,15 @@ import {
 
 // fff-node's native library stays external; single-executables require disk packages instead of importing them.
 const requireForFff = NodeModule.createRequire(import.meta.url);
-const { FileFinder } = requireForFff("@ff-labs/fff-node") as typeof import("@ff-labs/fff-node");
+const loadFff = () => requireForFff("@ff-labs/fff-node") as typeof import("@ff-labs/fff-node");
+// Its ffi-rs dependency has no FreeBSD binary and throws, so only file search fails there instead of the server.
+// oxlint-disable-next-line t3code/no-global-process-runtime -- Runs on import, before an Effect runtime exists.
+if (process.platform !== "freebsd") loadFff();
 
-export const FileFinderCreate = Context.Reference<(typeof FileFinder)["create"]>(
+export const FileFinderCreate = Context.Reference<(typeof FileFinderType)["create"]>(
   "t3/workspace/WorkspaceSearchIndex/FileFinderCreate",
   {
-    defaultValue: () => (options) => FileFinder.create(options),
+    defaultValue: () => (options) => loadFff().FileFinder.create(options),
   },
 );
 
