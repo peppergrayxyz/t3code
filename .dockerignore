@@ -1,0 +1,16 @@
+.git
+.repos
+.t3
+.env*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/dist
+**/dist-electron
+**/target
+**/*.log
+native/browser-secret/build
+.pnpm-store
+release
