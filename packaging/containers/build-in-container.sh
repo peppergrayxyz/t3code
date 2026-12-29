@@ -35,10 +35,9 @@ esac
 
 case "$target-$toolchain" in
   ubuntu-gnu) ;;
-  alpine-musl | alpine-llvm) set -- --build-arg "TOOLCHAIN=$toolchain" "$@" ;;
-  gentoo-gnu) set -- --build-arg STAGE3=latest "$@" ;;
-  gentoo-musl) set -- --build-arg STAGE3=musl "$@" ;;
-  gentoo-llvm) set -- --build-arg STAGE3=musl-llvm "$@" ;;
+  alpine-musl | alpine-llvm | gentoo-gnu | gentoo-musl | gentoo-llvm)
+    set -- --build-arg "TOOLCHAIN=$toolchain" "$@"
+    ;;
   *) fail "Unsupported toolchain for $target: $toolchain" ;;
 esac
 
@@ -49,4 +48,4 @@ image="t3code-$target-$toolchain:$arch"
 echo "==> Building $image for $platform"
 "$engine" build --platform "$platform" -t "$image" -f "packaging/containers/$target.Dockerfile" "$@" .
 
-echo "==> Done. Start the server with: ${engine##*/} run --rm -it --network host $image node apps/server/dist/bin.mjs serve"
+echo "==> Done. Start the server with: ${engine##*/} run --rm -it --network host $image packaging/containers/start-cli.sh serve"
