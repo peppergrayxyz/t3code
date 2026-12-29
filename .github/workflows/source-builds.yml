@@ -1,0 +1,121 @@
+# Builds T3 Code from source with the toolchains distros ship. See packaging/containers/README.md.
+#
+#   gh workflow run source-builds.yml --ref <branch> -f target=alpine-llvm
+name: Source Builds
+
+on:
+  push:
+    # Without this, every tag would start a run, because path filters do not apply to tags.
+    branches: ["**"]
+    paths:
+      - .dockerignore
+      - .github/workflows/source-builds.yml
+      - packaging/containers/**
+      - patches/node-pty@*.patch
+  workflow_dispatch:
+    inputs:
+      target:
+        description: System and toolchain to build with, on x64 and arm64 (FreeBSD only on x64)
+        type: choice
+        default: all
+        options:
+          - all
+          - ubuntu-gnu
+          - alpine-musl
+          - alpine-llvm
+          - gentoo-gnu
+          - gentoo-musl
+          - gentoo-llvm
+          - freebsd
+
+permissions:
+  contents: read
+
+concurrency:
+  group: source-builds-${{ github.ref }}-${{ inputs.target || 'all' }}
+  cancel-in-progress: true
+
+jobs:
+  container:
+    name: ${{ matrix.target }} (${{ matrix.arch }})
+    if: inputs.target != 'freebsd'
+    # Not Blacksmith, so that forks can run this too.
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    # Gentoo compiles Node from source on some targets. This is the most GitHub allows.
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+        target: >-
+          ${{ fromJSON((inputs.target || 'all') != 'all' && format('["{0}"]', inputs.target)
+          || '["ubuntu-gnu", "alpine-musl", "alpine-llvm", "gentoo-gnu", "gentoo-musl", "gentoo-llvm"]') }}
+    env:
+      ENGINE: docker
+      TARGET: ${{ matrix.target }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Drop checkout credentials
+        uses: ./.github/actions/drop-checkout-credentials
+
+      - name: Free disk space
+        if: startsWith(matrix.target, 'gentoo-')
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
+
+      - name: Build
+        run: TOOLCHAIN="${TARGET#*-}" packaging/containers/build-in-container.sh "${TARGET%%-*}"
+
+      - name: Smoke test
+        run: |
+          docker run --rm --network none "t3code-$TARGET:$(uname -m)" packaging/containers/smoke-test.sh
+
+  freebsd:
+    name: freebsd (x64)
+    if: contains(fromJSON('["all", "freebsd"]'), inputs.target || 'all')
+    # No arm64 yet: GitHub's arm64 runners lack KVM, and Node crashes in an emulated VM. GitHub plans KVM for them:
+    # https://github.com/orgs/community/discussions/160591#discussioncomment-18697173
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Drop checkout credentials
+        uses: ./.github/actions/drop-checkout-credentials
+
+      - name: Start FreeBSD
+        uses: cross-platform-actions/action@db61eca8a6cb4d8310b1822dc596b86eac820d4e # v1.9.0
+        with:
+          operating_system: freebsd
+          version: "15.2"
+          architecture: x86-64
+          cpu_count: 4
+          memory: 12G
+
+      - name: Install packages
+        shell: cpa.sh {0} --sync-files runner-to-vm
+        run: |
+          df -h .
+          sudo pkg install -y git gmake node npm python3 rust
+
+      - name: Build
+        shell: cpa.sh {0} --sync-files none
+        run: packaging/containers/build.sh
+
+      - name: Smoke test
+        shell: cpa.sh {0} --sync-files none
+        run: packaging/containers/smoke-test.sh
