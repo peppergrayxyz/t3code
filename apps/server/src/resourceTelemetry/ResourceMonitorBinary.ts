@@ -67,7 +67,10 @@ function resourceMonitorPlatformKey(
   architecture: NodeJS.Architecture,
 ): string | undefined {
   if (
-    (platform !== "darwin" && platform !== "linux" && platform !== "win32") ||
+    (platform !== "darwin" &&
+      platform !== "freebsd" &&
+      platform !== "linux" &&
+      platform !== "win32") ||
     (architecture !== "arm64" && architecture !== "x64")
   ) {
     return undefined;
@@ -87,14 +90,21 @@ function resourceMonitorRustTarget(
         ? "x86_64-apple-darwin"
         : undefined;
   }
+  if (platform === "freebsd") {
+    return architecture === "arm64"
+      ? "aarch64-unknown-freebsd"
+      : architecture === "x64"
+        ? "x86_64-unknown-freebsd"
+        : undefined;
+  }
   if (platform === "linux") {
-    if (linuxLibc !== "gnu") {
+    if (linuxLibc === undefined) {
       return undefined;
     }
     return architecture === "arm64"
-      ? "aarch64-unknown-linux-gnu"
+      ? `aarch64-unknown-linux-${linuxLibc}`
       : architecture === "x64"
-        ? "x86_64-unknown-linux-gnu"
+        ? `x86_64-unknown-linux-${linuxLibc}`
         : undefined;
   }
   if (platform === "win32") {
