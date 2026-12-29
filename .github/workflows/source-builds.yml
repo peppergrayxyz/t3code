@@ -78,6 +78,18 @@ jobs:
         run: |
           docker run --rm --network none "t3code-$TARGET:$(uname -m)" packaging/containers/smoke-test.sh
 
+      - name: Start a display
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb
+          Xvfb :9 -ac -screen 0 1280x800x24 &
+          timeout 30 sh -c 'until [ -S /tmp/.X11-unix/X9 ]; do sleep 1; done'
+
+      - name: Desktop smoke test
+        # Docker's 64 MB of shared memory are too little for Chromium.
+        run: |
+          docker run --rm --shm-size 1g -e DISPLAY=:9 -v /tmp/.X11-unix:/tmp/.X11-unix \
+            "t3code-$TARGET:$(uname -m)" packaging/containers/smoke-test-desktop.sh
+
   freebsd:
     name: freebsd (x64)
     if: contains(fromJSON('["all", "freebsd"]'), inputs.target || 'all')
@@ -119,3 +131,13 @@ jobs:
       - name: Smoke test
         shell: cpa.sh {0} --sync-files none
         run: packaging/containers/smoke-test.sh
+
+      - name: Desktop smoke test
+        shell: cpa.sh {0} --sync-files none
+        run: |
+          electron=$(pkg search -q -S name '^electron[0-9]+$' | sort -V | tail -n 1)
+          sudo pkg install -y "$electron" dejavu xorg-vfbserver
+          # The step only ends once nothing holds its output open.
+          Xvfb :9 -screen 0 1280x800x24 > /dev/null 2>&1 &
+          trap "kill $!" EXIT
+          DISPLAY=:9 packaging/containers/smoke-test-desktop.sh
