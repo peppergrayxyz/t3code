@@ -224,10 +224,15 @@ const makeDirectBootstrapStream = (fd: number): NodeStream.Readable => {
 };
 
 // WSL-inherited stdin pipes cannot be reopened via /proc/self/fd/0 (EACCES),
-// so they must be read directly.
+// so they must be read directly. FreeBSD has no /dev/fd/3 and up without fdescfs (ENOENT).
 const isBootstrapFdPathDuplicationError = Predicate.compose(
   Predicate.hasProperty("code"),
-  (_) => _.code === "ENXIO" || _.code === "EINVAL" || _.code === "EPERM" || _.code === "EACCES",
+  (_) =>
+    _.code === "ENXIO" ||
+    _.code === "EINVAL" ||
+    _.code === "EPERM" ||
+    _.code === "EACCES" ||
+    _.code === "ENOENT",
 );
 
 function resolveFdPath(fd: number, platform: NodeJS.Platform): string | undefined {
