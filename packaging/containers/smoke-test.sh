@@ -53,11 +53,17 @@ serves_web_app() {
 
 # Container images may lack ps, and FreeBSD has no /proc.
 runs_resource_monitor() {
-  if [ "$os" = Linux ]; then
-    cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\0' '\n'
-  else
-    ps -axwwo command
-  fi | grep -qxF "$(pwd -P)/native/resource-monitor/target/release/t3-resource-monitor"
+  monitor="$(pwd -P)/native/resource-monitor/target/release/t3-resource-monitor"
+  if [ "$os" != Linux ]; then
+    # shellcheck disable=SC2009 # pgrep would read the path as a pattern.
+    ps -axwwo command | grep -qxF "$monitor"
+    return
+  fi
+  # Not the command lines: they would include that of a search for this path.
+  for exe in /proc/[0-9]*/exe; do
+    [ "$(readlink "$exe" 2>/dev/null)" != "$monitor" ] || return 0
+  done
+  return 1
 }
 
 wait_for 120 serves_web_app || fail "The server did not answer on port $port."
